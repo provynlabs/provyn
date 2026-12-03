@@ -17,6 +17,7 @@ id provyn >/dev/null 2>&1 || useradd --system --home $DATA --create-home --shell
 usermod -aG docker provyn
 install -d -o provyn -g provyn -m 0700 $DATA
 chown -R root:root "$REPO_DIR" && chmod -R go-w "$REPO_DIR" && chmod -R a+rX "$REPO_DIR"
+(cd "$REPO_DIR/server" && npm ci --omit=dev --no-audit --no-fund --loglevel=error)
 for img in python:3.12-slim node:22-slim; do docker image inspect "$img" >/dev/null 2>&1 || docker pull -q "$img"; done
 
 cat > /etc/systemd/system/provyn.service <<UNIT

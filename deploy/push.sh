@@ -5,6 +5,6 @@
 set -euo pipefail
 : "${SSH:?set SSH}"; : "${DOMAIN:?set DOMAIN}"
 cd "$(dirname "$0")/.."
-rsync -az --delete --exclude node_modules --exclude .dev --exclude data --exclude .git --exclude '.env*' --exclude '*.key' \
+rsync -az --delete --exclude node_modules --exclude contracts/node_modules --exclude .dev --exclude data --exclude .git --exclude '.env*' --exclude '*.key' \
   --exclude web/hero/src --exclude 'web/img/*.png' --exclude 'web/hero/pool-930.png' ./ "$SSH:/opt/provyn/"
 ssh "$SSH" "DOMAIN=$DOMAIN bash /opt/provyn/deploy/install-nginx.sh"

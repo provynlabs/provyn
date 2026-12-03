@@ -13,6 +13,7 @@
 //   GET  /v1/feed  /v1/stats        recent calls (no accounts) and totals (public)
 //   POST /v1/try                    one real call to a flagship agent, paid by the node's try account (public, rate limited)
 import { createServer } from "node:http";
+import crypto from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join, normalize, extname } from "node:path";
 import { randomBytes } from "node:crypto";
@@ -95,6 +96,25 @@ export function createApp({ ledger, key, rpc, verifyRpc, runner = null, feePct =
   const tryLog = [], perIp = new Map();
   const ipOf = (req) => (trustProxy && String(req.headers["x-forwarded-for"] || "").split(",")[0].trim()) || req.socket.remoteAddress || "?";
 
+  // Owner studio (token CA, buyback wallet, buyback and burn). The burn engine is loaded on first use, so a node
+  // without it (or without ethers installed) still serves everything else.
+  let T = null; const engine = async () => (T ??= await import("./studio.mjs"));
+  const misses = new Map(), dig = (x) => crypto.createHash("sha256").update(String(x)).digest();
+  async function studioRoute(req, p, json) {
+    const t = await engine(), ip = ipOf(req), now = Date.now(), m = (misses.get(ip) || []).filter((x) => now - x < 600_000);
+    if (m.length >= 10) throw http(429, "Too many wrong keys. Wait 10 minutes.");
+    if (!crypto.timingSafeEqual(dig(req.headers["x-studio-key"] || ""), dig(t.STUDIO_KEY))) { misses.set(ip, [...m, now]); if (misses.size > 5000) misses.clear(); throw http(401, "Wrong studio key."); }
+    const k = `${req.method} ${p.slice("/v1/studio".length)}`;
+    if (k === "GET /status") return t.status();
+    if (k === "POST /token") return t.saveToken(json());
+    if (k === "POST /wallet") return t.saveKey(json().privateKey || "");
+    if (k === "DELETE /wallet") return t.removeKey();
+    if (k === "POST /buyback") return t.buyback(json().usd);
+    if (k === "POST /supply") return t.burnSupply(json().usd);
+    if (k === "POST /burn-held") return t.burnHeld();
+    throw http(404, "not found");
+  }
+
   async function route(req, res, url) {
     const p = url.pathname, m = req.method;
     const raw = m === "POST" ? await readBody(req) : "";
@@ -108,6 +128,8 @@ export function createApp({ ledger, key, rpc, verifyRpc, runner = null, feePct =
       scripts: runner ? runner.kind : null, deposit, try: !!tryAccount,
     };
     if (m === "GET" && p === "/v1/skills") return { skills: skillList() };
+    if (m === "GET" && p === "/v1/token") { try { return await (await engine()).publicView(); } catch (e) { return { ca: "", symbol: null, burns: [], error: "token view unavailable" }; } }
+    if (p.startsWith("/v1/studio/")) return studioRoute(req, p, json);
     if (m === "GET" && p === "/v1/head") { const h = await headNow(); return { chain: CHAIN.id, block: h.block, at: h.at ? new Date(h.at).toISOString() : null }; }
     if (m === "POST" && p === "/v1/agents/check") { const s = checkSpec(json()); const cur = ledger.agent(s.id); return { ok: true, spec: s, hash: specHash(s), idTaken: !!cur }; }
     if (m === "GET" && p === "/v1/agents") return { agents: ledger.agents().map(pub) };
@@ -190,6 +212,7 @@ export function createApp({ ledger, key, rpc, verifyRpc, runner = null, feePct =
     if (web && !url.pathname.startsWith("/v1/")) return serveStatic(web, url.pathname, res);
     res.setHeader("access-control-allow-origin", "*");
     res.setHeader("access-control-allow-headers", "content-type, x-payment, x-provyn-key, x-provyn-ts, x-provyn-nonce, x-provyn-sig");
+    if (url.pathname.startsWith("/v1/studio/") || url.pathname.startsWith("/api/studio/")) res.removeHeader("access-control-allow-origin");
     res.setHeader("access-control-expose-headers", "x-payment-response");
     if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
     try {
