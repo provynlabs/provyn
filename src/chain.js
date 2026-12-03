@@ -9,7 +9,17 @@ export const USDG = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
 export const DEAD = ["0x000000000000000000000000000000000000dEaD", "0x0000000000000000000000000000000000000000"];
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");
-export const resultHash = (r) => "sha256:" + sha(JSON.stringify(r ?? null).toLowerCase());
+// What gets compared: the consensus content of a result, in canonical form (keys sorted, hex lowercased).
+// Providers add their own fields to receipts, transactions and blocks; those are dropped so the replay compares
+// what the chain agreed on, not how one RPC formats it.
+const PICK = {
+  eth_getTransactionReceipt: (r) => r && { status: r.status, blockNumber: r.blockNumber, blockHash: r.blockHash, transactionHash: r.transactionHash, from: r.from, to: r.to, gasUsed: r.gasUsed,
+    logs: (r.logs || []).map((l) => ({ address: l.address, topics: l.topics, data: l.data, logIndex: l.logIndex })) },
+  eth_getTransactionByHash: (t) => t && { hash: t.hash, blockNumber: t.blockNumber, from: t.from, to: t.to, value: t.value, input: t.input, nonce: t.nonce },
+  eth_getBlockByNumber: (b) => b && { number: b.number, hash: b.hash, timestamp: b.timestamp, baseFeePerGas: b.baseFeePerGas ?? null, txs: (b.transactions || []).length },
+};
+const canon = (v) => Array.isArray(v) ? "[" + v.map(canon).join(",") + "]" : v && typeof v === "object" ? "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}" : JSON.stringify(v ?? null);
+export const resultHash = (r, method) => "sha256:" + sha(canon(PICK[method] ? PICK[method](r) : r).toLowerCase());
 
 export function rpcClient(url, { timeout = 20_000, retries = 2 } = {}) {
   let id = 0;
@@ -54,7 +64,7 @@ export async function openReader(rpc) {
     else if (FIXED.has(method)) full = params;
     else throw new Error(`skills may not call ${method}`);
     const result = await rpc.call(method, full);
-    reads.push({ method, params: full, result: resultHash(result) });
+    reads.push({ method, params: full, result: resultHash(result, method) });
     return result;
   }
   return { block, blockNumber: parseInt(block, 16), reads, read };
@@ -65,7 +75,7 @@ export async function replay(rpc, reads) {
   const checked = [];
   for (const r of reads) {
     let got;
-    try { got = resultHash(await rpc.call(r.method, r.params)); } catch (e) { got = "error:" + e.message; }
+    try { got = resultHash(await rpc.call(r.method, r.params), r.method); } catch (e) { got = "error:" + e.message; }
     checked.push({ method: r.method, ok: got === r.result });
   }
   const bad = checked.filter((c) => !c.ok).length;
