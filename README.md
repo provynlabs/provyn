@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/provyn-logo.png" width="180" alt="Provyn"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/provynlabs/provyn/main/assets/provyn-logo.png" width="180" alt="Provyn"></p>
 
 <h1 align="center">Provyn</h1>
 
