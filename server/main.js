@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Starts a Provyn node. Config comes from the environment:
 //   PROVYN_PORT (8820)  PROVYN_HOST (127.0.0.1)  PROVYN_DATA (./data)  PROVYN_HOME (node key dir, default PROVYN_DATA)
-//   PROVYN_RPC          primary RPC (Robinhood Chain mainnet)
+//   PROVYN_RPC          primary RPC (Elysium mainnet)
 //   PROVYN_RPC_VERIFY   RPC the validator replays reads on; set it to an independent provider
 //   PROVYN_FEE_PCT (10) node's share of a paid call to a seller's agent
 //   PROVYN_RUNNER       docker | process (process = no isolation, localhost only) | none (default: no scripts)
@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { createApp } from "./app.js";
 import { openLedger } from "./ledger.js";
 import { nodeKey } from "../src/receipt.js";
-import { rpcClient, CHAIN, USDG } from "../src/chain.js";
+import { rpcClient, CHAIN, STABLE } from "../src/chain.js";
 import { dockerRunner, processRunner } from "./runner.js";
 import { watchDeposits } from "./deposits.js";
 
@@ -30,7 +30,7 @@ else if (env.PROVYN_RUNNER === "process") {
   runner = processRunner({ workers: ["node", "python"] });
 }
 
-const deposit = env.PROVYN_VAULT ? { chainId: CHAIN.id, vault: env.PROVYN_VAULT, token: USDG } : null;
+const deposit = env.PROVYN_VAULT ? { chainId: CHAIN.id, vault: env.PROVYN_VAULT, token: STABLE.address } : null;
 if (deposit) watchDeposits({ ledger, rpc: rpc.url, vault: deposit.vault, from: Number(env.PROVYN_VAULT_FROM || 0), log }).start();
 
 const tryAccount = env.PROVYN_TRY === "1" ? (env.PROVYN_TRY_ACCOUNT || "try:" + key.id) : null;

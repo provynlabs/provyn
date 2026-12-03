@@ -1,7 +1,7 @@
 {
   "name": "@provynlabs/provyn",
   "version": "0.2.0",
-  "description": "Verifiable agent marketplace on Robinhood Chain: pay per call over x402, every chain read replayed, paid only when it checks out, signed receipts.",
+  "description": "Verifiable agent marketplace on Elysium (Hyperliquid L2): pay per call over x402, every chain read replayed, paid only when it checks out, signed receipts.",
   "type": "module",
   "bin": {
     "provyn": "bin/provyn.js"
@@ -32,8 +32,9 @@
   "keywords": [
     "agents",
     "x402",
-    "robinhood-chain",
-    "usdg",
+    "elysium",
+    "hyperliquid",
+    "usdc",
     "mcp",
     "receipts",
     "ed25519",

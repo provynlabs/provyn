@@ -1,9 +1,11 @@
 // Deploys ProvynVault. Run by the operator with their own deployer key:
-//   cd contracts && DEPLOYER_KEY=… TOKEN=0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168 OWNER=0x… npx hardhat run scripts/deploy.js --network robinhood
-// TOKEN defaults to USDG on Robinhood Chain. OWNER is who can withdraw (use a wallet you keep offline).
-const { ethers } = require("hardhat");
+//   cd contracts && DEPLOYER_KEY=… OWNER=0x… npx hardhat run scripts/deploy.js --network elysium
+// TOKEN defaults to the canonical USDC on Elysium. OWNER is who can withdraw (use a wallet you keep offline).
+const { ethers, network } = require("hardhat");
+const STABLE = { elysium: "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65" };
 async function main() {
-  const token = process.env.TOKEN || "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
+  const token = process.env.TOKEN || STABLE[network.name];
+  if (!ethers.isAddress(token || "")) throw new Error(`no default deposit token for network ${network.name}; set TOKEN`);
   const owner = process.env.OWNER;
   if (!ethers.isAddress(owner || "")) throw new Error("set OWNER to the address that may withdraw");
   const v = await (await ethers.getContractFactory("ProvynVault")).deploy(token, owner);

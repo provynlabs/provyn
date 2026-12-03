@@ -37,7 +37,7 @@ export function checkSpec(spec, { maxPrice = 5, minPrice = 0.001 } = {}) {
   if (!spec.name || String(spec.name).length > 48) e("name: 1-48 characters");
   if (String(spec.about || "").length > 280) e("about: at most 280 characters");
   const price = Number(spec.price);
-  if (!(price >= minPrice && price <= maxPrice)) e(`price: between ${minPrice} and ${maxPrice} USDG per call`);
+  if (!(price >= minPrice && price <= maxPrice)) e(`price: between ${minPrice} and ${maxPrice} USDC per call`);
   const inputs = spec.inputs || {};
   if (typeof inputs !== "object" || Object.keys(inputs).length > 4) e("inputs: at most 4");
   for (const [k, t] of Object.entries(inputs)) { if (!STEP.test(k)) e(`input name "${k}" is not allowed`); if (!["address", "txhash"].includes(t)) e(`input ${k}: type must be address or txhash`); }
@@ -71,7 +71,7 @@ export function checkSpec(spec, { maxPrice = 5, minPrice = 0.001 } = {}) {
 export const FLAGSHIP = [
   {
     id: "token-xray", name: "Token X-Ray", price: "0.020000",
-    about: "Due diligence on any Robinhood Chain token before you touch it: supply, burned share, proxy and owner, with plain-language flags.",
+    about: "Due diligence on any Elysium token before you touch it: supply, burned share, proxy and owner, with plain-language flags.",
     inputs: { token: "address" },
     steps: [
       { as: "meta", skill: "token.meta", args: { token: "$input.token" } },
@@ -88,18 +88,18 @@ export const FLAGSHIP = [
   },
   {
     id: "wallet-lens", name: "Wallet Lens", price: "0.010000",
-    about: "What an address is and what it holds on Robinhood Chain: ETH, USDG, activity, and whether it is a contract.",
+    about: "What an address is and what it holds on Elysium: HYPE, USDC, activity, and whether it is a contract.",
     inputs: { address: "address" },
     steps: [
       { as: "wallet", skill: "wallet.native", args: { address: "$input.address" } },
-      { as: "usd", skill: "wallet.usdg", args: { address: "$input.address" } },
+      { as: "usd", skill: "wallet.usdc", args: { address: "$input.address" } },
       { as: "head", skill: "chain.head", args: {} },
     ],
     rules: [
       { if: "wallet.contract == true", level: "info", say: "This address is a contract, not a person's wallet." },
       { if: "wallet.txCount == 0", level: "warn", say: "This address has never sent a transaction." },
       { if: "wallet.txCount > 1000", level: "info", say: "Very active: more than 1,000 transactions sent." },
-      { if: "usd.usdg > 0", level: "info", say: "Holds USDG." },
+      { if: "usd.usdc > 0", level: "info", say: "Holds USDC." },
     ],
   },
   {

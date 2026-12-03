@@ -13,7 +13,7 @@ test("flagship specs are valid and hashes are stable", () => {
 test("rules: parse, compare numbers held as strings, no eval", () => {
   assert.deepEqual(parseRule("burn.burnedPct >= 1"), { path: "burn.burnedPct", op: ">=", value: 1 });
   assert.throws(() => parseRule("process.exit()"));
-  const fired = evalRules([{ if: "u.usdg > 1", say: "rich" }, { if: "c.proxy == true", level: "risk", say: "proxy" }], { u: { usdg: "3.5" }, c: { proxy: false } });
+  const fired = evalRules([{ if: "u.usdc > 1", say: "rich" }, { if: "c.proxy == true", level: "risk", say: "proxy" }], { u: { usdc: "3.5" }, c: { proxy: false } });
   assert.deepEqual(fired.map((f) => f.say), ["rich"]);
 });
 test("checkSpec rejects bad specs", () => {
@@ -39,7 +39,7 @@ test("ledger: hold, pay with seller cut, refund, caps", () => {
 });
 test("receipts verify and fail when changed", () => {
   const key = nodeKey(mkdtempSync(join(tmpdir(), "pv-")));
-  const r = signReceipt({ v: 1, call: "0x1", paid: "0.020000 USDG" }, key);
+  const r = signReceipt({ v: 1, call: "0x1", paid: "0.020000 USDC" }, key);
   assert.equal(verifyReceipt(r).ok, true);
-  assert.equal(verifyReceipt({ ...r, paid: "0.020001 USDG" }).ok, false);
+  assert.equal(verifyReceipt({ ...r, paid: "0.020001 USDC" }).ok, false);
 });

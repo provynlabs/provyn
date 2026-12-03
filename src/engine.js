@@ -1,7 +1,7 @@
 // Runs an agent: pinned chain reads -> IF rules -> optional sandboxed script -> output. Then validates by replaying
 // every read on a second RPC at the same block. The caller pays only when the replay matches.
 import { createHash, randomBytes } from "node:crypto";
-import { openReader, replay, isAddr, isTx } from "./chain.js";
+import { openReader, replay, isAddr, isTx, CHAIN } from "./chain.js";
 import { SKILLS } from "./skills.js";
 import { evalRules } from "./agents.js";
 
@@ -34,7 +34,7 @@ export async function execute(spec, input, { rpc, runner = null, scriptMs = 8000
     script = await runScript(runner, spec.script, { ...ctx, flags }, scriptMs);
   }
   const { input: _, ...steps } = ctx;
-  const output = { agent: spec.id, chain: 4663, block: r.blockNumber, steps, flags, ...(script ? { script } : {}) };
+  const output = { agent: spec.id, chain: CHAIN.id, block: r.blockNumber, steps, flags, ...(script ? { script } : {}) };
   return { output, reads: r.reads, block: r.blockNumber, ms: Date.now() - t0, outputHash: sha(JSON.stringify(output)), inputHash: sha(JSON.stringify(input)) };
 }
 

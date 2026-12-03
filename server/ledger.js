@@ -1,4 +1,4 @@
-// Ledger in SQLite (node:sqlite): accounts, agents, calls, deposits. All money is integer micro-USDG.
+// Ledger in SQLite (node:sqlite): accounts, agents, calls, deposits. All money is integer micro-USDC.
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";

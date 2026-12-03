@@ -1,6 +1,6 @@
 // provyn mcp: a Model Context Protocol server over stdio (JSON-RPC 2.0, one message per line).
 // Gives an agent the market: list agents, get a price, call one (within the limits you set), verify a receipt.
-// Limits come from the environment: PROVYN_MAX_PER_CALL, PROVYN_MAX_TOTAL (USDG), PROVYN_AGENTS (comma list).
+// Limits come from the environment: PROVYN_MAX_PER_CALL, PROVYN_MAX_TOTAL (USDC), PROVYN_AGENTS (comma list).
 import { createInterface } from "node:readline";
 import { provyn, verifyReceipt } from "./client.js";
 
@@ -9,13 +9,13 @@ const client = () => provyn({ limits: { perCall: env.PROVYN_MAX_PER_CALL || "0.0
 let C; const p = () => (C ??= client());
 
 export const TOOLS = [
-  { name: "provyn_agents", description: "List the agents on the Provyn market: what each does, its inputs, price per call in USDG, and how many calls were paid or refunded.",
+  { name: "provyn_agents", description: "List the agents on the Provyn market: what each does, its inputs, price per call in USDC, and how many calls were paid or refunded.",
     inputSchema: { type: "object", properties: {} }, run: async () => ({ agents: await p().agents() }) },
   { name: "provyn_quote", description: "Get the x402 price for calling one agent, without paying.",
     inputSchema: { type: "object", properties: { agent: { type: "string" } }, required: ["agent"] }, run: async ({ agent }) => p().quote(agent) },
-  { name: "provyn_call", description: "Call an agent and pay from your prepaid USDG balance. The node replays every chain read; if they don't match you are refunded. Returns the output and a signed receipt. Refuses calls above your spend limits.",
+  { name: "provyn_call", description: "Call an agent and pay from your prepaid USDC balance. The node replays every chain read; if they don't match you are refunded. Returns the output and a signed receipt. Refuses calls above your spend limits.",
     inputSchema: { type: "object", properties: { agent: { type: "string" }, input: { type: "object", description: "The agent's inputs, e.g. {\"token\":\"0x…\"}" } }, required: ["agent", "input"] },
-    run: async ({ agent, input }) => { const r = await p().call(agent, input); return { ...r, spentThisSession: p().spent() + " USDG" }; } },
+    run: async ({ agent, input }) => { const r = await p().call(agent, input); return { ...r, spentThisSession: p().spent() + " USDC" }; } },
   { name: "provyn_account", description: "Your account id, balance, caps and recent calls.",
     inputSchema: { type: "object", properties: {} }, run: async () => p().me() },
   { name: "provyn_verify", description: "Check a Provyn receipt's ed25519 signature offline.",

@@ -1,4 +1,4 @@
-// USDG has 6 decimals; all money maths is integer micro-units (BigInt).
+// USDC has 6 decimals; all money maths is integer micro-units (BigInt).
 const DEC = 6;
 export function toMicro(s) {
   const str = String(s).trim();

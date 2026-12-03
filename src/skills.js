@@ -1,6 +1,6 @@
-// Skills: the building blocks agents are made of. Every skill is read-only: it reads Robinhood Chain through the
+// Skills: the building blocks agents are made of. Every skill is read-only: it reads Elysium through the
 // pinned Reader (so the validator can replay it) and returns plain JSON. No skill signs or sends a transaction.
-import { SEL, TRANSFER, SLOT, DEAD, USDG, isAddr, isTx, pad, word, toAddr, big, zeroAddr, decodeString, units } from "./chain.js";
+import { SEL, TRANSFER, SLOT, DEAD, STABLE, isAddr, isTx, pad, word, toAddr, big, zeroAddr, decodeString, units } from "./chain.js";
 
 const need = (cond, msg) => { if (!cond) throw Object.assign(new Error(msg), { status: 400 }); };
 const tryCall = async (r, to, data) => { try { const x = await r.read("eth_call", [{ to, data }]); return x && x !== "0x" ? x : null; } catch { return null; } };
@@ -61,29 +61,30 @@ export const SKILLS = {
       const code = await r.read("eth_getCode", [address]);
       const size = code && code !== "0x" ? (code.length - 2) / 2 : 0;
       if (!size) return { address, contract: false, codeBytes: 0, proxy: false, implementation: null, admin: null, owner: null };
-      const [impl, admin] = await Promise.all([r.read("eth_getStorageAt", [address, SLOT.impl]), r.read("eth_getStorageAt", [address, SLOT.admin])]);
-      const implA = toAddr(word(impl)), adminA = toAddr(word(admin));
+      const [impl, admin, beacon] = await Promise.all([r.read("eth_getStorageAt", [address, SLOT.impl]), r.read("eth_getStorageAt", [address, SLOT.admin]), r.read("eth_getStorageAt", [address, SLOT.beacon])]);
+      let implA = toAddr(word(impl)); const adminA = toAddr(word(admin)), beaconA = toAddr(word(beacon));
+      if (zeroAddr(implA) && !zeroAddr(beaconA)) { const bi = await tryCall(r, beaconA, "0x5c60da1b"); if (bi && bi.length >= 66) implA = toAddr(word(bi)); } // beacon.implementation()
       const own = await tryCall(r, address, SEL.owner);
       const owner = own && own.length >= 66 ? toAddr(word(own)) : null;
-      return { address, contract: true, codeBytes: size, proxy: !zeroAddr(implA), implementation: zeroAddr(implA) ? null : implA, admin: zeroAddr(adminA) ? null : adminA, owner, ownerRenounced: owner ? zeroAddr(owner) : null };
+      return { address, contract: true, codeBytes: size, proxy: !zeroAddr(implA) || !zeroAddr(beaconA), implementation: zeroAddr(implA) ? null : implA, beacon: zeroAddr(beaconA) ? null : beaconA, admin: zeroAddr(adminA) ? null : adminA, owner, ownerRenounced: owner ? zeroAddr(owner) : null };
     },
   },
   "wallet.native": {
-    title: "Wallet", about: "ETH balance, transaction count and whether the address is a contract.",
+    title: "Wallet", about: "HYPE balance, transaction count and whether the address is a contract.",
     inputs: { address: "address" },
     async run(r, { address }) {
       need(isAddr(address), "address must be an address");
       const [bal, nonce, code] = await Promise.all([r.read("eth_getBalance", [address]), r.read("eth_getTransactionCount", [address]), r.read("eth_getCode", [address])]);
-      return { address, eth: units(big(bal), 18), txCount: parseInt(nonce, 16), contract: !!code && code !== "0x" };
+      return { address, hype: units(big(bal), 18), txCount: parseInt(nonce, 16), contract: !!code && code !== "0x" };
     },
   },
-  "wallet.usdg": {
-    title: "USDG balance", about: "The address's USDG, the dollar the chain settles in.",
+  "wallet.usdc": {
+    title: "USDC balance", about: "The address's USDC, the canonical dollar on Elysium.",
     inputs: { address: "address" },
     async run(r, { address }) {
       need(isAddr(address), "address must be an address");
-      const b = await balanceOf(r, USDG, address);
-      return { address, usdg: units(b ?? 0n, 6, 6) };
+      const b = await balanceOf(r, STABLE.address, address);
+      return { address, usdc: units(b ?? 0n, 6, 6) };
     },
   },
   "tx.decode": {
@@ -103,7 +104,7 @@ export const SKILLS = {
         const m = metas[tok];
         transfers.push({ token: tok, symbol: m?.symbol ?? null, from: toAddr(l.topics[1]), to: toAddr(l.topics[2]), amount: m ? units(big(l.data), m.decimals) : big(l.data).toString(), toDead: DEAD.some((d) => d.toLowerCase() === toAddr(l.topics[2]).toLowerCase()) });
       }
-      return { tx, status: rc.status === "0x1" ? "success" : "reverted", block: parseInt(rc.blockNumber, 16), from: rc.from, to: rc.to, valueEth: units(big(t?.value || "0x0"), 18), gasUsed: parseInt(rc.gasUsed, 16), transfers };
+      return { tx, status: rc.status === "0x1" ? "success" : "reverted", block: parseInt(rc.blockNumber, 16), from: rc.from, to: rc.to, value: units(big(t?.value || "0x0"), 18), gasUsed: parseInt(rc.gasUsed, 16), transfers };
     },
   },
 };

@@ -4,8 +4,9 @@
 // is not paid.
 import { createHash } from "node:crypto";
 
-export const CHAIN = { id: 4663, name: "Robinhood Chain", rpc: "https://rpc.mainnet.chain.robinhood.com", explorer: "https://robinhoodchain.blockscout.com" };
-export const USDG = "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168";
+// Elysium: Kinetiq's Arbitrum Orbit L2 on Hyperliquid. Gas is HYPE; the dollar is the canonical bridged USDC.
+export const CHAIN = { id: 99901, name: "Elysium", native: "HYPE", rpc: "https://rpc.elysium.kinetiq.xyz", explorer: "https://elysium.kinetiq.xyz" };
+export const STABLE = { symbol: "USDC", address: "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65", decimals: 6 };
 export const DEAD = ["0x000000000000000000000000000000000000dEaD", "0x0000000000000000000000000000000000000000"];
 
 const sha = (s) => createHash("sha256").update(s).digest("hex");
@@ -21,23 +22,33 @@ const PICK = {
 const canon = (v) => Array.isArray(v) ? "[" + v.map(canon).join(",") + "]" : v && typeof v === "object" ? "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}" : JSON.stringify(v ?? null);
 export const resultHash = (r, method) => "sha256:" + sha(canon(PICK[method] ? PICK[method](r) : r).toLowerCase());
 
-export function rpcClient(url, { timeout = 20_000, retries = 2 } = {}) {
-  let id = 0;
+export function rpcClient(url, { timeout = 20_000, retries = 2, parallel = 4 } = {}) {
+  let id = 0, busy = 0; const queue = [];
+  // A few requests at a time: public RPCs rate-limit bursts. A rate-limit answer is retried with backoff;
+  // any other error from the chain is final.
+  const slot = () => (busy < parallel ? (busy++, Promise.resolve()) : new Promise((ok) => queue.push(ok)));
+  const free = () => { const next = queue.shift(); next ? next() : busy--; };
+  const limited = (e) => /rate.?limit|too many|exceeded|429|capacity/i.test(e.message || "");
   async function call(method, params) {
-    let last;
-    for (let i = 0; i <= retries; i++) {
-      try {
-        const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }), signal: AbortSignal.timeout(timeout) });
-        const j = await r.json();
-        if (j.error) throw Object.assign(new Error(`${method}: ${j.error.message}`), { rpc: true });
-        return j.result;
-      } catch (e) {
-        last = e;
-        if (e.rpc) throw e; // the chain answered with an error: retrying won't change it
-        await new Promise((ok) => setTimeout(ok, 400 * (i + 1)));
+    await slot();
+    try {
+      let last;
+      for (let i = 0; i <= retries + 4; i++) {
+        try {
+          const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }), signal: AbortSignal.timeout(timeout) });
+          if (r.status === 429) throw new Error(`${method}: HTTP 429 rate limited`);
+          const j = await r.json();
+          if (j.error) throw Object.assign(new Error(`${method}: ${j.error.message}`), { rpc: true });
+          return j.result;
+        } catch (e) {
+          last = e;
+          if (limited(e)) { await new Promise((ok) => setTimeout(ok, 300 * 2 ** Math.min(i, 4))); continue; }
+          if (e.rpc || i >= retries) throw e; // the chain answered with an error: retrying won't change it
+          await new Promise((ok) => setTimeout(ok, 400 * (i + 1)));
+        }
       }
-    }
-    throw last;
+      throw last;
+    } finally { free(); }
   }
   return { url, call, host: new URL(url).host };
 }
@@ -88,6 +99,7 @@ export const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55
 export const SLOT = {
   impl: "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc",  // EIP-1967 implementation
   admin: "0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103", // EIP-1967 admin
+  beacon: "0xa3f0ad74e5423aebfd80d3ef4346578335a9a72aeaee59ff6cb3582b35133d50", // EIP-1967 beacon (bridged tokens use these)
 };
 export const isAddr = (a) => typeof a === "string" && /^0x[0-9a-fA-F]{40}$/.test(a);
 export const isTx = (h) => typeof h === "string" && /^0x[0-9a-fA-F]{64}$/.test(h);

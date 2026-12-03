@@ -22,7 +22,7 @@ const die = (m) => { console.error("provyn: " + m); process.exit(1); };
 try {
   if (cmd === "mcp") { (await import("../src/mcp.js")).serve(); }
   else if (cmd === "account") { const k = accountKey(); try { out(await provyn({ key: k }).me()); } catch (e) { out({ account: k.id, node: e.message }); } }
-  else if (cmd === "agents") { for (const a of await provyn().agents()) console.log(`${a.id.padEnd(18)} ${a.price.padStart(9)} USDG  ${String(a.paid).padStart(5)} paid ${String(a.refunded).padStart(3)} refunded  ${a.name}`); }
+  else if (cmd === "agents") { for (const a of await provyn().agents()) console.log(`${a.id.padEnd(18)} ${a.price.padStart(9)} USDC  ${String(a.paid).padStart(5)} paid ${String(a.refunded).padStart(3)} refunded  ${a.name}`); }
   else if (cmd === "quote") { const o = await provyn().quote(args[0] || die("which agent?")); out({ agent: o.extra.agent, price: o.extra.price, inputs: o.extra.inputs, scheme: o.scheme, spec: o.extra.spec }); }
   else if (cmd === "call") {
     const max = flag("max"), tx = flag("tx"), id = args.shift() || die("which agent?");

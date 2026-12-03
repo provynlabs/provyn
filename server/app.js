@@ -23,7 +23,8 @@ import { toMicro, fromMicro } from "../src/money.js";
 import { checkSpec, specHash, FLAGSHIP } from "../src/agents.js";
 import { skillList } from "../src/skills.js";
 import { execute, validate, checkInput } from "../src/engine.js";
-import { USDG, CHAIN } from "../src/chain.js";
+import { STABLE, CHAIN } from "../src/chain.js";
+const NET = CHAIN.name.toLowerCase().replace(/\s+/g, "-"), CUR = STABLE.symbol;
 import { DEPOSIT_TOPIC } from "./deposits.js";
 
 const MAX_BODY = 64 * 1024;
@@ -53,9 +54,9 @@ export function createApp({ ledger, key, rpc, verifyRpc, runner = null, feePct =
       v: 1, kind: "agent-call", call: c.id, agent: c.agent, spec: agent?.hash ?? null, account: c.try ? "try" : c.account, seller: c.creator,
       chain: CHAIN.id, block: run?.block ?? null, input: run?.inputHash ?? null, output: run?.outputHash ?? null,
       validation: v ? { method: "replay every chain read at the pinned block", source: verifyRpc.host, reads: v.reads, mismatched: v.mismatched, ok: v.ok } : null,
-      price: fromMicro(price) + " USDG", paid: fromMicro(paid) + " USDG", refund: fromMicro(price - paid) + " USDG", sellerCut: fromMicro(cut) + " USDG",
+      price: fromMicro(price) + " " + CUR, paid: fromMicro(paid) + " " + CUR, refund: fromMicro(price - paid) + " " + CUR, sellerCut: fromMicro(cut) + " " + CUR,
       status, reason, opened: new Date(c.opened).toISOString(), closed: new Date().toISOString(),
-      settlement: pay ? "onchain" : "ledger", payment: pay ? { scheme: pay.scheme, tx: pay.tx, block: pay.block, amount: fromMicro(pay.amount) + " USDG" } : null,
+      settlement: pay ? "onchain" : "ledger", payment: pay ? { scheme: pay.scheme, tx: pay.tx, block: pay.block, amount: fromMicro(pay.amount) + " " + CUR } : null,
     };
   }
 
@@ -65,16 +66,16 @@ export function createApp({ ledger, key, rpc, verifyRpc, runner = null, feePct =
     return {
       x402Version: 1, error: "X-PAYMENT header is required",
       accepts: [{
-        scheme: "provyn-prepaid", network: "robinhood-chain", maxAmountRequired: String(agent.price), asset: USDG,
+        scheme: "provyn-prepaid", network: NET, maxAmountRequired: String(agent.price), asset: STABLE.address,
         payTo: deposit?.vault ?? key.id, resource: url, description: `${spec.name}: ${spec.about}`, mimeType: "application/json", maxTimeoutSeconds: 60,
-        extra: { agent: agent.id, spec: agent.hash, price: fromMicro(BigInt(agent.price)) + " USDG", decimals: 6, inputs: spec.inputs,
+        extra: { agent: agent.id, spec: agent.hash, price: fromMicro(BigInt(agent.price)) + " " + CUR, decimals: 6, inputs: spec.inputs,
           pay: "sign the request with your account key; the price is held from your prepaid balance and refunded if validation fails",
-          fund: deposit ? { chainId: deposit.chainId, vault: deposit.vault, token: USDG } : null },
+          fund: deposit ? { chainId: deposit.chainId, vault: deposit.vault, token: STABLE.address } : null },
       }, ...(deposit ? [{
-        scheme: "provyn-onchain", network: "robinhood-chain", maxAmountRequired: String(agent.price), asset: USDG,
+        scheme: "provyn-onchain", network: NET, maxAmountRequired: String(agent.price), asset: STABLE.address,
         payTo: deposit.vault, resource: url, description: `${spec.name}: ${spec.about}`, mimeType: "application/json", maxTimeoutSeconds: 120,
-        extra: { agent: agent.id, spec: agent.hash, price: fromMicro(BigInt(agent.price)) + " USDG", decimals: 6, inputs: spec.inputs,
-          pay: "send deposit(account, amount >= price) to the vault on Robinhood Chain, then retry with X-PAYMENT {scheme:'provyn-onchain', payload:{tx, key, ts, nonce, sig}}. The node reads that transaction on chain, credits it to your account and charges this call from it; a refund stays on your balance.",
+        extra: { agent: agent.id, spec: agent.hash, price: fromMicro(BigInt(agent.price)) + " " + CUR, decimals: 6, inputs: spec.inputs,
+          pay: `send deposit(account, amount >= price) to the vault on ${CHAIN.name}, then retry with X-PAYMENT {scheme:'provyn-onchain', payload:{tx, key, ts, nonce, sig}}. The node reads that transaction on chain, credits it to your account and charges this call from it; a refund stays on your balance.`,
           method: "deposit(bytes20 account, uint256 amount)", vault: deposit.vault, chainId: deposit.chainId },
       }] : [])],
     };
@@ -128,25 +129,6 @@ export function createApp({ ledger, key, rpc, verifyRpc, runner = null, feePct =
   const tryLog = [], perIp = new Map();
   const ipOf = (req) => (trustProxy && String(req.headers["x-forwarded-for"] || "").split(",")[0].trim()) || req.socket.remoteAddress || "?";
 
-  // Owner studio (token CA, buyback wallet, buyback and burn). The burn engine is loaded on first use, so a node
-  // without it (or without ethers installed) still serves everything else.
-  let T = null; const engine = async () => (T ??= await import("./studio.mjs"));
-  const misses = new Map(), dig = (x) => crypto.createHash("sha256").update(String(x)).digest();
-  async function studioRoute(req, p, json) {
-    const t = await engine(), ip = ipOf(req), now = Date.now(), m = (misses.get(ip) || []).filter((x) => now - x < 600_000);
-    if (m.length >= 10) throw http(429, "Too many wrong keys. Wait 10 minutes.");
-    if (!crypto.timingSafeEqual(dig(req.headers["x-studio-key"] || ""), dig(t.STUDIO_KEY))) { misses.set(ip, [...m, now]); if (misses.size > 5000) misses.clear(); throw http(401, "Wrong studio key."); }
-    const k = `${req.method} ${p.slice("/v1/studio".length)}`;
-    if (k === "GET /status") return t.status();
-    if (k === "POST /token") return t.saveToken(json());
-    if (k === "POST /wallet") return t.saveKey(json().privateKey || "");
-    if (k === "DELETE /wallet") return t.removeKey();
-    if (k === "POST /buyback") return t.buyback(json().usd);
-    if (k === "POST /supply") return t.burnSupply(json().usd);
-    if (k === "POST /burn-held") return t.burnHeld();
-    throw http(404, "not found");
-  }
-
   async function route(req, res, url) {
     const p = url.pathname, m = req.method;
     const raw = m === "POST" ? await readBody(req) : "";
@@ -154,15 +136,13 @@ export function createApp({ ledger, key, rpc, verifyRpc, runner = null, feePct =
     const signed = () => { const a = check(req, raw); if (a.error) throw http(401, a.error); ledger.ensure(a.account, a.pub); return a; };
 
     if (m === "GET" && p === "/v1/node") return {
-      node: { id: key.id, pub: key.pub }, chain: { id: CHAIN.id, name: CHAIN.name }, currency: "USDG", feePct,
+      node: { id: key.id, pub: key.pub }, chain: { id: CHAIN.id, name: CHAIN.name, native: CHAIN.native, rpc: CHAIN.rpc, explorer: CHAIN.explorer }, currency: CUR, feePct,
       payment: { x402Version: 1, schemes: deposit ? ["provyn-onchain", "provyn-prepaid"] : ["provyn-prepaid"],
-        note: "provyn-onchain: each call is paid by its own vault deposit transaction, verified on chain before the agent runs. provyn-prepaid: calls are charged from a balance funded by earlier deposits. Gasless EIP-3009 is not offered: transferWithAuthorization was not found on USDG here." },
+        note: "provyn-onchain: each call is paid by its own vault deposit transaction, verified on chain before the agent runs. provyn-prepaid: calls are charged from a balance funded by earlier deposits. Gasless EIP-3009 is not offered: transferWithAuthorization was not found on the bridged USDC here." },
       validation: { method: "replay", primary: rpc.host, verifier: verifyRpc.host, independent: rpc.host !== verifyRpc.host },
       scripts: runner ? runner.kind : null, deposit, try: !!tryAccount,
     };
     if (m === "GET" && p === "/v1/skills") return { skills: skillList() };
-    if (m === "GET" && p === "/v1/token") { try { return await (await engine()).publicView(); } catch (e) { return { ca: "", symbol: null, burns: [], error: "token view unavailable" }; } }
-    if (p.startsWith("/v1/studio/")) return studioRoute(req, p, json);
     if (m === "GET" && p === "/v1/head") { const h = await headNow(); return { chain: CHAIN.id, block: h.block, at: h.at ? new Date(h.at).toISOString() : null }; }
     if (m === "POST" && p === "/v1/agents/check") { const s = checkSpec(json()); const cur = ledger.agent(s.id); return { ok: true, spec: s, hash: specHash(s), idTaken: !!cur }; }
     if (m === "GET" && p === "/v1/agents") return { agents: ledger.agents().map(pub) };
@@ -195,7 +175,7 @@ export function createApp({ ledger, key, rpc, verifyRpc, runner = null, feePct =
       let payment = null;
       if (pl.scheme === "provyn-onchain") { const got = await takeOnchainPayment(pl.payload.tx, a.account); payment = { scheme: "provyn-onchain", tx: pl.payload.tx, block: got.block, amount: got.amount }; }
       const r = await runCall({ account: a.account, agent, input: json().input, payment });
-      res.writeHead(200, { "content-type": "application/json", "x-payment-response": b64json({ success: r.status === "paid", transaction: payment ? payment.tx : r.call, call: r.call, network: "robinhood-chain", payer: a.account, paid: r.receipt.paid }) });
+      res.writeHead(200, { "content-type": "application/json", "x-payment-response": b64json({ success: r.status === "paid", transaction: payment ? payment.tx : r.call, call: r.call, network: NET, payer: a.account, paid: r.receipt.paid }) });
       res.end(JSON.stringify(r)); return null;
     }
     if (m === "GET" && (mm = p.match(/^\/v1\/receipts\/(0x[0-9a-f]{64})$/))) {
@@ -248,7 +228,6 @@ export function createApp({ ledger, key, rpc, verifyRpc, runner = null, feePct =
     if (web && !url.pathname.startsWith("/v1/")) return serveStatic(web, url.pathname, res);
     res.setHeader("access-control-allow-origin", "*");
     res.setHeader("access-control-allow-headers", "content-type, x-payment, x-provyn-key, x-provyn-ts, x-provyn-nonce, x-provyn-sig");
-    if (url.pathname.startsWith("/v1/studio/") || url.pathname.startsWith("/api/studio/")) res.removeHeader("access-control-allow-origin");
     res.setHeader("access-control-expose-headers", "x-payment-response");
     if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
     try {
