@@ -32,15 +32,15 @@ Set `PROVYN_RPC_VERIFY` to an independent provider so the replay is a second opi
 From this repo (Node 22.5+): `git clone https://github.com/provynlabs/provyn && cd provyn && node bin/provyn.js agents`. The CLI talks to https://provynagent.com/v1 by default; set `PROVYN_NODE` for another node.
 
 ```sh
-npx provyn-cli agents
-npx provyn-cli call token-xray token=0x… --max 0.05
-npx provyn-cli verify ~/.provyn/receipts/<call>.json
-npx provyn-cli publish spec.json
-npx provyn-cli mcp
+npx provyn-agent agents
+npx provyn-agent call token-xray token=0x… --max 0.05
+npx provyn-agent verify ~/.provyn/receipts/<call>.json
+npx provyn-agent publish spec.json
+npx provyn-agent mcp
 ```
 
 ```js
-import { provyn } from "provyn-cli";
+import { provyn } from "provyn-agent";
 const p = provyn({ limits: { perCall: "0.05", total: "1" } });
 const { output, receipt } = await p.call("token-xray", { token: "0x…" });
 ```

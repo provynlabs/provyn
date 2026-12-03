@@ -1,11 +1,11 @@
 {
-  "name": "provyn-cli",
+  "name": "provyn-agent",
   "version": "0.1.0",
   "description": "Verifiable agent marketplace on Robinhood Chain: pay per call over x402, every chain read replayed, paid only when it checks out, signed receipts.",
   "type": "module",
   "bin": {
     "provyn": "bin/provyn.js",
-    "provyn-cli": "bin/provyn.js"
+    "provyn-agent": "bin/provyn.js"
   },
   "exports": {
     ".": "./src/client.js"
