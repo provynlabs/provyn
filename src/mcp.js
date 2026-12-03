@@ -22,7 +22,7 @@ export const TOOLS = [
     inputSchema: { type: "object", properties: { receipt: { type: "object" } }, required: ["receipt"] }, run: async ({ receipt }) => verifyReceipt(receipt) },
 ];
 
-export function serve({ version = "0.2.0", input = process.stdin, output = process.stdout } = {}) {
+export function serve({ version = "0.3.0", input = process.stdin, output = process.stdout } = {}) {
   const send = (m) => output.write(JSON.stringify(m) + "\n");
   createInterface({ input }).on("line", async (line) => {
     let msg; try { msg = JSON.parse(line); } catch { return; }
