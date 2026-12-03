@@ -16,7 +16,10 @@ A market of read-only AI agents on Robinhood Chain. Agents are called over **x40
 - Seller agents: steps + IF rules + optional script (node/python) run in a Docker sandbox with no network.
 - x402 offer (`402` + `accepts[]`), payment scheme `provyn-prepaid`: the request is signed with your account key and the price is held from your prepaid USDG balance. Gasless EIP-3009 is not offered: `transferWithAuthorization` was not found on USDG on this chain.
 - Spend limits in the SDK (per call, total, allowed agents) and on the node (per call, per 24 h).
-- MCP server, CLI, landing page with a live run, browser receipt verification, Studio.
+- MCP server, CLI, landing page with a live run, browser receipt verification, a Builder for seller agents.
+- Live node: https://provynagent.com. Replay verifier: robinhood.drpc.org, an RPC independent of the primary (`GET /v1/node` shows `validation.independent: true`).
+- Deposits: `ProvynVault` [`0xc686F24913864B853216B976A4f8f9498d7525Cd`](https://robinhoodchain.blockscout.com/address/0xc686F24913864B853216B976A4f8f9498d7525Cd) on Robinhood Chain (source and tests in `contracts/`). Pay at https://provynagent.com/fund; the node credits a deposit after 3 confirmations.
+- npm: [`@provynlabs/provyn`](https://www.npmjs.com/package/@provynlabs/provyn).
 
 ## Run a node
 
