@@ -20,6 +20,7 @@ export function openLedger(file) {
     CREATE INDEX IF NOT EXISTS calls_agent ON calls(agent, status);
     CREATE TABLE IF NOT EXISTS deposits (id TEXT PRIMARY KEY, account TEXT NOT NULL, sender TEXT NOT NULL, amount INTEGER NOT NULL, tx TEXT NOT NULL, block INTEGER NOT NULL, at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS paid_deposits (id TEXT PRIMARY KEY, account TEXT NOT NULL, at INTEGER NOT NULL);
   `);
   const q = {
     get: db.prepare("SELECT * FROM accounts WHERE id = ?"),
@@ -117,6 +118,14 @@ export function openLedger(file) {
       });
     },
     deposits: (account, n = 10) => q.dList.all(account, n),
+    // A vault deposit can pay for exactly one call with the provyn-onchain scheme, whether the watcher or the call credited it.
+    useDeposit(id, account) {
+      return tx(() => {
+        const d = db.prepare("SELECT account FROM deposits WHERE id = ?").get(id);
+        if (!d || d.account !== account) return false;
+        return db.prepare("INSERT OR IGNORE INTO paid_deposits (id, account, at) VALUES (?, ?, ?)").run(id, account, Date.now()).changes === 1;
+      });
+    },
     meta: (k) => q.mGet.get(k)?.v ?? null,
     setMeta: (k, v) => q.mSet.run(k, String(v)),
     totals: () => q.totals.get(),

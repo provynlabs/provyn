@@ -92,8 +92,9 @@ export function createApp({ ledger, key, rpc, verifyRpc, runner = null, feePct =
     const log_ = (rc.logs || []).find((l) => l.address.toLowerCase() === deposit.vault.toLowerCase() && l.topics?.[0] === DEPOSIT_TOPIC && ("0x" + l.topics[1].slice(2, 42)).toLowerCase() === account.toLowerCase());
     if (!log_) throw http(402, "no vault deposit to your account in that transaction");
     const amount = BigInt(log_.data.slice(0, 66)), sender = "0x" + log_.topics[2].slice(26);
-    const fresh = ledger.deposit({ id: `${txHash}:${parseInt(log_.logIndex, 16)}`, account: account.toLowerCase(), sender, amount, tx: txHash, block });
-    if (!fresh) throw http(409, "that deposit was already credited; pay from your balance with provyn-prepaid");
+    const id = `${txHash}:${parseInt(log_.logIndex, 16)}`, who = account.toLowerCase();
+    ledger.deposit({ id, account: who, sender, amount, tx: txHash, block }); // no-op if the watcher already credited it
+    if (!ledger.useDeposit(id, who)) throw http(409, "that deposit already paid for a call; pay from your balance with provyn-prepaid");
     log(`onchain payment ${fromMicro(amount)} to ${account.slice(0, 10)} tx ${txHash.slice(0, 12)}`);
     return { amount, block };
   }
