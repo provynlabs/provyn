@@ -242,7 +242,8 @@ export function createApp({ ledger, key, rpc, verifyRpc, runner = null, feePct =
   };
 
   return createServer(async (req, res) => {
-    const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+    const proto = trustProxy && req.headers["x-forwarded-proto"] === "https" ? "https" : "http";
+    const url = new URL(req.url, `${proto}://${req.headers.host || "localhost"}`);
     if (url.pathname.startsWith("/api/")) { req.url = "/v1/" + req.url.slice(5); url.pathname = "/v1/" + url.pathname.slice(5); }
     if (web && !url.pathname.startsWith("/v1/")) return serveStatic(web, url.pathname, res);
     res.setHeader("access-control-allow-origin", "*");
