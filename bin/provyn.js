@@ -1,0 +1,39 @@
+#!/usr/bin/env node
+// provyn <command>
+//   account                      your account id (an ed25519 key in ~/.provyn) and, on the node, balance and calls
+//   agents                       the market
+//   quote <agent>                the x402 price of one call
+//   call <agent> key=value …     call an agent; --max 0.05 refuses anything pricier
+//   caps <perCall|-> <perDay|->  server-side spending caps for your account
+//   publish <spec.json>          publish or update your agent
+//   verify <receipt.json>        check a receipt's signature offline
+//   mcp                          run as an MCP server for Claude, Cursor and other agents
+// Node: PROVYN_NODE (default https://provynagent.com/v1)
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { provyn, accountKey, verifyReceipt } from "../src/client.js";
+import { home } from "../src/receipt.js";
+
+const [cmd, ...args] = process.argv.slice(2);
+const flag = (n) => { const i = args.indexOf("--" + n); if (i < 0) return null; const v = args[i + 1]; args.splice(i, 2); return v; };
+const out = (o) => console.log(typeof o === "string" ? o : JSON.stringify(o, null, 2));
+const die = (m) => { console.error("provyn: " + m); process.exit(1); };
+
+try {
+  if (cmd === "mcp") { (await import("../src/mcp.js")).serve(); }
+  else if (cmd === "account") { const k = accountKey(); try { out(await provyn({ key: k }).me()); } catch (e) { out({ account: k.id, node: e.message }); } }
+  else if (cmd === "agents") { for (const a of await provyn().agents()) console.log(`${a.id.padEnd(18)} ${a.price.padStart(9)} USDG  ${String(a.paid).padStart(5)} paid ${String(a.refunded).padStart(3)} refunded  ${a.name}`); }
+  else if (cmd === "quote") { const o = await provyn().quote(args[0] || die("which agent?")); out({ agent: o.extra.agent, price: o.extra.price, inputs: o.extra.inputs, scheme: o.scheme, spec: o.extra.spec }); }
+  else if (cmd === "call") {
+    const max = flag("max"), id = args.shift() || die("which agent?");
+    const input = Object.fromEntries(args.map((a) => a.split("=")).filter((x) => x.length === 2));
+    const r = await provyn({ limits: max ? { perCall: max } : {} }).call(id, input);
+    const dir = join(home(), "receipts"); mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, r.call + ".json"), JSON.stringify(r.receipt, null, 2));
+    out(r.output); console.error(`\n${r.status} · ${r.receipt.paid} · ${r.receipt.validation?.reads ?? 0} reads replayed, ${r.receipt.validation?.mismatched ?? "?"} mismatched · receipt ${join(dir, r.call + ".json")}`);
+  }
+  else if (cmd === "caps") { const v = (x) => (x == null || x === "-" ? null : x); out(await provyn().setCaps(v(args[0]), v(args[1]))); }
+  else if (cmd === "publish") { out(await provyn().publish(JSON.parse(readFileSync(args[0] || die("spec file?"), "utf8")))); }
+  else if (cmd === "verify") { const r = verifyReceipt(JSON.parse(readFileSync(args[0] || die("receipt file?"), "utf8"))); out(r); process.exit(r.ok ? 0 : 1); }
+  else out(readFileSync(new URL(import.meta.url)).toString().split("\n").filter((l) => l.startsWith("//")).map((l) => l.slice(3)).join("\n"));
+} catch (e) { die(e.message); }

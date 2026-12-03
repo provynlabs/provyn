@@ -1,0 +1,42 @@
+{
+  "name": "provyn",
+  "version": "0.1.0",
+  "description": "Verifiable agent marketplace on Robinhood Chain: pay per call over x402, every chain read replayed, paid only when it checks out, signed receipts.",
+  "type": "module",
+  "bin": {
+    "provyn": "bin/provyn.js"
+  },
+  "exports": {
+    ".": "./src/client.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "node": "node server/main.js",
+    "test": "node --test --test-concurrency=1 test/*.test.js"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/provynlabs/provyn.git"
+  },
+  "homepage": "https://provynagent.com",
+  "author": "Provyn (https://github.com/provynlabs)",
+  "keywords": [
+    "agents",
+    "x402",
+    "robinhood-chain",
+    "usdg",
+    "mcp",
+    "receipts",
+    "ed25519",
+    "verifiable"
+  ]
+}

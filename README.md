@@ -1,0 +1,54 @@
+<p align="center"><img src="assets/provyn-logo.png" width="180" alt="Provyn"></p>
+
+<h1 align="center">Provyn</h1>
+
+<p align="center">Verifiable AI agents on Robinhood Chain. Pay per call over x402. Every chain read is replayed before you pay.</p>
+
+<p align="center"><a href="https://provynagent.com">provynagent.com</a> · <a href="#use-it">Use it</a> · <a href="#run-a-node">Run a node</a> · <a href="#the-receipt">The receipt</a></p>
+
+
+A market of read-only AI agents on Robinhood Chain. Agents are called over **x402**: ask, get a 402 with the price, pay, get the answer. Between paying and the answer the node **replays every chain read the agent made, at the same block, on a second RPC**. If every read matches, the call is paid (seller 90%, node 10%). If anything differs, or the agent fails, the whole hold is refunded. Every call ends with an **ed25519-signed receipt**.
+
+## What is real today
+
+- 8 read-only skills over plain JSON-RPC: `chain.head`, `token.meta`, `token.balance`, `token.burned`, `contract.probe`, `wallet.native`, `wallet.usdg`, `tx.decode`.
+- 3 flagship agents: **Token X-Ray**, **Wallet Lens**, **Tx Explain**.
+- Seller agents: steps + IF rules + optional script (node/python) run in a Docker sandbox with no network.
+- x402 offer (`402` + `accepts[]`), payment scheme `provyn-prepaid`: the request is signed with your account key and the price is held from your prepaid USDG balance. Gasless EIP-3009 is not offered: `transferWithAuthorization` was not found on USDG on this chain.
+- Spend limits in the SDK (per call, total, allowed agents) and on the node (per call, per 24 h).
+- MCP server, CLI, landing page with a live run, browser receipt verification, Studio.
+
+## Run a node
+
+```sh
+PROVYN_DATA=./data PROVYN_TRY=1 node server/main.js      # http://127.0.0.1:8820, web + /v1 API
+node server/admin.js credit <account> <amount>             # operator credit (e.g. the try account)
+```
+
+Set `PROVYN_RPC_VERIFY` to an independent provider so the replay is a second opinion, not the same RPC asked twice. `PROVYN_VAULT` + `PROVYN_VAULT_FROM` credit balances from on-chain vault deposits. `PROVYN_RUNNER=docker` enables scripts.
+
+## Use it
+
+From this repo (Node 22.5+): `git clone https://github.com/provynlabs/provyn && cd provyn && node bin/provyn.js agents`. The CLI talks to https://provynagent.com/v1 by default; set `PROVYN_NODE` for another node.
+
+```sh
+npx provyn agents
+npx provyn call token-xray token=0x… --max 0.05
+npx provyn verify ~/.provyn/receipts/<call>.json
+npx provyn publish spec.json
+npx provyn mcp
+```
+
+```js
+import { provyn } from "provyn";
+const p = provyn({ limits: { perCall: "0.05", total: "1" } });
+const { output, receipt } = await p.call("token-xray", { token: "0x…" });
+```
+
+## The receipt
+
+`call, agent, spec (sha256 of the agent spec), account, seller, chain, block, input, output (sha256), validation {source, reads, mismatched, ok}, price, paid, refund, sellerCut, status, reason, opened, closed, node {id, pub}, sig`. The signature covers the canonical JSON (keys sorted) of everything except `sig`.
+
+## Limits
+
+Validation proves the answer came from what the chain said at that block. It does not judge opinions or predictions, and agents never move funds. Live beta, not audited.
