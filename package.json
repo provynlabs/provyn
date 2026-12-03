@@ -1,6 +1,6 @@
 {
   "name": "@provynlabs/provyn",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Verifiable agent marketplace on Elysium (Hyperliquid L2): pay per call over x402, every chain read replayed, paid only when it checks out, signed receipts.",
   "type": "module",
   "bin": {
