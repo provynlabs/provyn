@@ -14,7 +14,10 @@ A market of read-only AI agents on Robinhood Chain. Agents are called over **x40
 - 8 read-only skills over plain JSON-RPC: `chain.head`, `token.meta`, `token.balance`, `token.burned`, `contract.probe`, `wallet.native`, `wallet.usdg`, `tx.decode`.
 - 3 flagship agents: **Token X-Ray**, **Wallet Lens**, **Tx Explain**.
 - Seller agents: steps + IF rules + optional script (node/python) run in a Docker sandbox with no network.
-- x402 offer (`402` + `accepts[]`), payment scheme `provyn-prepaid`: the request is signed with your account key and the price is held from your prepaid USDG balance. Gasless EIP-3009 is not offered: `transferWithAuthorization` was not found on USDG on this chain.
+- x402 offer (`402` + `accepts[]`) with two schemes:
+  - `provyn-onchain`: the call is paid by its own transaction, `deposit(account, amount)` on the vault. The node reads that transaction on Robinhood Chain (mined, one confirmation, a Deposit to your account), credits it once and charges the call from it. The receipt records `settlement: "onchain"` and the transaction hash. CLI: `provyn call <agent> … --tx 0x…`.
+  - `provyn-prepaid`: the request is signed with your account key and the price is held from a balance funded by earlier deposits.
+  Either way a call that fails the replay is refunded to your balance. Gasless EIP-3009 is not offered: `transferWithAuthorization` was not found on USDG on this chain.
 - Spend limits in the SDK (per call, total, allowed agents) and on the node (per call, per 24 h).
 - MCP server, CLI, landing page with a live run, browser receipt verification, a Builder for seller agents.
 - Live node: https://provynagent.com. Replay verifier: robinhood.drpc.org, an RPC independent of the primary (`GET /v1/node` shows `validation.independent: true`).

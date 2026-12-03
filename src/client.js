@@ -58,18 +58,23 @@ export function provyn({ node = DEFAULT_NODE, key = accountKey(), limits = {}, f
     setCaps: async (perCall, perDay) => ok(await req("POST", "/account/caps", { perCall, perDay }, true)),
     publish: async (spec) => ok(await req("POST", "/agents", spec, true)),
     // Returns the x402 offer without paying.
-    async quote(id, input = {}) {
+    // Returns the x402 offer without paying. scheme: "provyn-prepaid" (default) or "provyn-onchain".
+    async quote(id, input = {}, scheme = "provyn-prepaid") {
       const r = await req("POST", `/agents/${id}/call`, { input });
       if (r.status !== 402) ok(r);
-      return r.body.accepts[0];
+      const o = r.body.accepts.find((a) => a.scheme === scheme);
+      if (!o) throw new Error(`this node does not offer ${scheme}`);
+      return o;
     },
-    async call(id, input = {}) {
+    // opts.tx: pay this call with an on-chain vault deposit (deposit(account, amount) on Robinhood Chain) instead of the balance.
+    async call(id, input = {}, opts = {}) {
       if (cap.agents && !cap.agents.includes(id)) throw new LimitError(`agent ${id} is not in your allowed list`);
-      const offer = await this.quote(id, input), price = BigInt(offer.maxAmountRequired);
+      const scheme = opts.tx ? "provyn-onchain" : "provyn-prepaid";
+      const offer = await this.quote(id, input, scheme), price = BigInt(offer.maxAmountRequired);
       if (cap.perCall != null && price > cap.perCall) throw new LimitError(`${id} costs ${fromMicro(price)} USDG, above your per-call limit of ${fromMicro(cap.perCall)}`);
       if (cap.total != null && spent + price > cap.total) throw new LimitError(`this call would pass your total limit of ${fromMicro(cap.total)} USDG`);
       const path = root.pathname.replace(/\/+$/, "") + `/agents/${id}/call`, raw = JSON.stringify({ input });
-      const pay = { x402Version: 1, scheme: offer.scheme, network: offer.network, payload: { ...signParts(key, "POST", path, raw), maxAmount: String(price) } };
+      const pay = { x402Version: 1, scheme: offer.scheme, network: offer.network, payload: { ...signParts(key, "POST", path, raw), maxAmount: String(price), ...(opts.tx ? { tx: opts.tx } : {}) } };
       const r = ok(await req("POST", `/agents/${id}/call`, { input }, false, { "x-payment": Buffer.from(JSON.stringify(pay)).toString("base64") }));
       if (r.status === "paid") spent += price;
       const v = verifyReceipt(r.receipt);

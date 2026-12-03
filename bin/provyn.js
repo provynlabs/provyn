@@ -3,7 +3,7 @@
 //   account                      your account id (an ed25519 key in ~/.provyn) and, on the node, balance and calls
 //   agents                       the market
 //   quote <agent>                the x402 price of one call
-//   call <agent> key=value …     call an agent; --max 0.05 refuses anything pricier
+//   call <agent> key=value …     call an agent; --max 0.05 refuses anything pricier; --tx 0x… pays with that vault deposit
 //   caps <perCall|-> <perDay|->  server-side spending caps for your account
 //   publish <spec.json>          publish or update your agent
 //   verify <receipt.json>        check a receipt's signature offline
@@ -25,9 +25,9 @@ try {
   else if (cmd === "agents") { for (const a of await provyn().agents()) console.log(`${a.id.padEnd(18)} ${a.price.padStart(9)} USDG  ${String(a.paid).padStart(5)} paid ${String(a.refunded).padStart(3)} refunded  ${a.name}`); }
   else if (cmd === "quote") { const o = await provyn().quote(args[0] || die("which agent?")); out({ agent: o.extra.agent, price: o.extra.price, inputs: o.extra.inputs, scheme: o.scheme, spec: o.extra.spec }); }
   else if (cmd === "call") {
-    const max = flag("max"), id = args.shift() || die("which agent?");
+    const max = flag("max"), tx = flag("tx"), id = args.shift() || die("which agent?");
     const input = Object.fromEntries(args.map((a) => a.split("=")).filter((x) => x.length === 2));
-    const r = await provyn({ limits: max ? { perCall: max } : {} }).call(id, input);
+    const r = await provyn({ limits: max ? { perCall: max } : {} }).call(id, input, tx ? { tx } : {});
     const dir = join(home(), "receipts"); mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, r.call + ".json"), JSON.stringify(r.receipt, null, 2));
     out(r.output); console.error(`\n${r.status} · ${r.receipt.paid} · ${r.receipt.validation?.reads ?? 0} reads replayed, ${r.receipt.validation?.mismatched ?? "?"} mismatched · receipt ${join(dir, r.call + ".json")}`);
