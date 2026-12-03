@@ -1,7 +1,7 @@
 // Provyn SDK. Your account is an ed25519 key in ~/.provyn/account.key (made on first use). Calls go over x402:
 // ask -> 402 with the price -> check it against your limits -> pay by signing -> output + signed receipt.
 //
-//   import { provyn } from "provyn";
+//   import { provyn } from "provyn-cli";
 //   const p = provyn({ limits: { perCall: "0.05", total: "1", agents: ["token-xray"] } });
 //   const { output, receipt } = await p.call("token-xray", { token: "0x…" });
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, randomBytes } from "node:crypto";
