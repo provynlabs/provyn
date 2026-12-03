@@ -5,7 +5,7 @@ import { openReader, replay, isAddr, isTx, CHAIN } from "./chain.js";
 import { SKILLS } from "./skills.js";
 import { evalRules } from "./agents.js";
 
-const sha = (s) => "sha256:" + createHash("sha256").update(s).digest("hex");
+export const sha = (s) => "sha256:" + createHash("sha256").update(s).digest("hex");
 
 export function checkInput(spec, input) {
   const out = {};
@@ -18,9 +18,9 @@ export function checkInput(spec, input) {
   return out;
 }
 
-export async function execute(spec, input, { rpc, runner = null, scriptMs = 8000 }) {
+export async function execute(spec, input, { rpc, runner = null, scriptMs = 8000, block = null }) {
   const t0 = Date.now();
-  const r = await openReader(rpc);
+  const r = await openReader(rpc, block);
   const ctx = { input };
   for (const s of spec.steps) {
     const args = {};

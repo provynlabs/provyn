@@ -65,9 +65,9 @@ const PINNED = {
 // Reads that don't depend on the block (a mined transaction does not change).
 const FIXED = new Set(["eth_getTransactionReceipt", "eth_getTransactionByHash", "eth_chainId"]);
 
-export async function openReader(rpc) {
-  const head = await rpc.call("eth_blockNumber", []);
-  const block = head; // pin everything to the head at the start of the call
+export async function openReader(rpc, pin = null) {
+  // pin everything to the head at the start of the call, or to `pin` when an auditor recomputes a past call
+  const block = pin != null ? "0x" + Number(pin).toString(16) : await rpc.call("eth_blockNumber", []);
   const reads = [];
   async function read(method, params = []) {
     let full;

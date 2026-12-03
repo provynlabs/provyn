@@ -42,6 +42,7 @@ From this repo (Node 22.5+): `git clone https://github.com/provynlabs/provyn && 
 npx @provynlabs/provyn agents
 npx @provynlabs/provyn call token-xray token=0x… --max 0.05
 npx @provynlabs/provyn verify ~/.provyn/receipts/<call>.json
+npx @provynlabs/provyn audit <call> --rpc <your Elysium RPC>
 npx @provynlabs/provyn publish spec.json
 npx @provynlabs/provyn mcp
 ```
@@ -54,8 +55,24 @@ const { output, receipt } = await p.call("token-xray", { token: "0x…" });
 
 ## The receipt
 
-`call, agent, spec (sha256 of the agent spec), account, seller, chain, block, input, output (sha256), validation {source, reads, mismatched, ok}, price, paid, refund, sellerCut, status, reason, opened, closed, node {id, pub}, sig`. The signature covers the canonical JSON (keys sorted) of everything except `sig`.
+`v, call, agent, spec (sha256 of the agent spec), account, seller, chain, block, input (sha256), output (sha256), validation {source, reads, mismatched, ok}, reads [{method, params, result}], price, paid, refund, sellerCut, status, reason, opened, closed, settlement, payment, node {id, pub}, sig`. The signature covers the canonical JSON (keys sorted) of everything except `sig`.
+
+## Don't trust the node: audit a call
+
+The node signs every receipt, but you never have to take its word. Since receipt v2 each receipt lists every chain read the agent made (method, params pinned to the block, sha256 of the result), so anyone can check a call against an RPC they choose:
+
+```sh
+npx @provynlabs/provyn audit <call id or receipt.json> [key=value …] --rpc https://your-elysium-rpc
+```
+
+1. **signature**: the receipt is the one the node signed.
+2. **chain**: your RPC is on the chain the receipt names.
+3. **reads**: every read is replayed at the pinned block on your RPC; each result hash must match.
+4. **answer**: with the agent's public spec (its hash is in the receipt) and the call's input, the agent runs again at the same block on your RPC and must produce the same output hash. The CLI keeps the input of your own calls next to the receipt, so this runs with no arguments.
+5. **payment**: for a call paid by its own vault deposit, the deposit is read from your RPC.
+
+A change to a single read, the answer or the payment fails the audit. The receipt panel on provynagent.com also replays the reads from your browser on a public Elysium RPC, without going through the node.
 
 ## Limits
 
-Validation proves the answer came from what the chain said at that block. It does not judge opinions or predictions, and agents never move funds. Live beta, not audited.
+Validation proves the answer came from what the chain said at that block, and `provyn audit` lets anyone check that on their own RPC. Holding and settling balances is still done by the node's ledger; calls paid by their own vault deposit are visible on chain. It does not judge opinions or predictions, and agents never move funds. Live beta, not audited.

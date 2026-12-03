@@ -51,9 +51,11 @@ export function createApp({ ledger, key, rpc, verifyRpc, runner = null, feePct =
   function body(c, { status, reason = null, paid, cut, run = null, check: v = null }) {
     const price = BigInt(c.price), agent = ledger.agent(c.agent), pay = payments.get(c.id);
     return {
-      v: 1, kind: "agent-call", call: c.id, agent: c.agent, spec: agent?.hash ?? null, account: c.try ? "try" : c.account, seller: c.creator,
+      v: 2, kind: "agent-call", call: c.id, agent: c.agent, spec: agent?.hash ?? null, account: c.try ? "try" : c.account, seller: c.creator,
       chain: CHAIN.id, block: run?.block ?? null, input: run?.inputHash ?? null, output: run?.outputHash ?? null,
       validation: v ? { method: "replay every chain read at the pinned block", source: verifyRpc.host, reads: v.reads, mismatched: v.mismatched, ok: v.ok } : null,
+      // every read the agent made (method, params pinned to the block, sha256 of the result): replay them on any RPC with `provyn audit`
+      reads: run?.reads ?? null,
       price: fromMicro(price) + " " + CUR, paid: fromMicro(paid) + " " + CUR, refund: fromMicro(price - paid) + " " + CUR, sellerCut: fromMicro(cut) + " " + CUR,
       status, reason, opened: new Date(c.opened).toISOString(), closed: new Date().toISOString(),
       settlement: pay ? "onchain" : "ledger", payment: pay ? { scheme: pay.scheme, tx: pay.tx, block: pay.block, amount: fromMicro(pay.amount) + " " + CUR } : null,
