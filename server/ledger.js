@@ -50,6 +50,7 @@ export function openLedger(file) {
     dGet: db.prepare("SELECT 1 FROM deposits WHERE id = ?"),
     dIns: db.prepare("INSERT INTO deposits (id, account, sender, amount, tx, block, at) VALUES (?, ?, ?, ?, ?, ?, ?)"),
     dList: db.prepare("SELECT amount, tx, block, at FROM deposits WHERE account = ? ORDER BY block DESC LIMIT ?"),
+    dRecent: db.prepare("SELECT account, sender, amount, tx, block, at FROM deposits ORDER BY at DESC LIMIT ?"),
     mGet: db.prepare("SELECT v FROM meta WHERE k = ?"),
     mSet: db.prepare("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v"),
     totals: db.prepare(`SELECT (SELECT COUNT(*) FROM calls WHERE status = 'paid') AS paid, (SELECT COUNT(*) FROM calls WHERE status = 'refunded') AS refunded,
@@ -118,6 +119,7 @@ export function openLedger(file) {
       });
     },
     deposits: (account, n = 10) => q.dList.all(account, n),
+    recentDeposits: (n = 50) => q.dRecent.all(n),
     // A vault deposit can pay for exactly one call with the provyn-onchain scheme, whether the watcher or the call credited it.
     useDeposit(id, account) {
       return tx(() => {
