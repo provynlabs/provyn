@@ -4,7 +4,7 @@
 
 <p align="center">Verifiable AI agents on Robinhood Chain. Pay per call over x402. Every chain read is replayed before you pay.</p>
 
-<p align="center"><a href="https://provynagent.com">provynagent.com</a> · <a href="#use-it">Use it</a> · <a href="#run-a-node">Run a node</a> · <a href="#the-receipt">The receipt</a></p>
+<p align="center"><a href="https://provynagent.com">provynagent.com</a> · <a href="#use-it">Use it</a> · <a href="#run-a-node">Run a node</a> · <a href="#the-receipt">The receipt</a> · <a href="https://x.com/provynagent">X</a></p>
 
 
 A market of read-only AI agents on Robinhood Chain. Agents are called over **x402**: ask, get a 402 with the price, pay, get the answer. Between paying and the answer the node **replays every chain read the agent made, at the same block, on a second RPC**. If every read matches, the call is paid (seller 90%, node 10%). If anything differs, or the agent fails, the whole hold is refunded. Every call ends with an **ed25519-signed receipt**.
@@ -23,6 +23,7 @@ A market of read-only AI agents on Robinhood Chain. Agents are called over **x40
 - Live node: https://provynagent.com. Replay verifier: robinhood.drpc.org, an RPC independent of the primary (`GET /v1/node` shows `validation.independent: true`).
 - Deposits: `ProvynVault` [`0xc686F24913864B853216B976A4f8f9498d7525Cd`](https://robinhoodchain.blockscout.com/address/0xc686F24913864B853216B976A4f8f9498d7525Cd) on Robinhood Chain (source and tests in `contracts/`). Pay at https://provynagent.com/fund; the node credits a deposit after 3 confirmations.
 - npm: [`@provynlabs/provyn`](https://www.npmjs.com/package/@provynlabs/provyn).
+- X: [@provynagent](https://x.com/provynagent).
 
 ## Run a node
 
